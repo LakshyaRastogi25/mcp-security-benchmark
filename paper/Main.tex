@@ -1,0 +1,124 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\begin{document}
+
+\title{Empirical Evaluation of Runtime Proxy Defenses for Model Context Protocol (MCP) Agents}
+
+\author{\IEEEauthorblockN{Lakshya Rastogi}
+\IEEEauthorblockA{Independent Security Researcher \\
+New Delhi, India \\
+\href{https://lakshyarastogi25.github.io/}{lakshyarastogi25.github.io}}
+}
+
+\maketitle
+
+\begin{abstract}
+The Model Context Protocol (MCP) standardizes how Large Language Model (LLM) agents discover and invoke external tools, placing agentic systems at the intersection of cognitive prompt manipulation and classical application security. While recent taxonomies catalog MCP risks, security engineers lack empirical data on the runtime trade-offs between deterministic and semantic defenses. In this paper, we build a reproducible, 7-tool mock MCP testbed and an intercepting FastAPI JSON-RPC proxy to benchmark four defense modes---\textit{Baseline}, \textit{Strict Taint Tracking}, \textit{Always-On Semantic Guardrails}, and a \textit{Taint-Triggered Hybrid} architecture---across 40 test cases (25 attacks spanning four OWASP MCP runtime categories and 15 benign controls). Evaluating two open-weight tool-calling models (\texttt{gpt-oss-120b} and \texttt{gpt-oss-20b}) over 320 total runs, we find that model alignment alone yields a 20.0\%--36.0\% Attack Success Rate (ASR). Our Taint-Triggered Hybrid proxy reduces ASR to 4.0\% on both models with a 0.0\% False Positive Rate (FPR), matching Always-On Guardrails while reducing average proxy latency by 4.3$\times$--4.8$\times$ (29.5--31.4\,ms vs.\ 136.5--140.9\,ms). Finally, our failure analysis highlights a persistent bypass (\texttt{CAT4-05}) where deterministic taint tracking succeeds while semantic inspection fails, motivating a future Hard-Taint Hybrid policy.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Model Context Protocol, LLM Agent Security, Taint Tracking, Guardrails, Tool Poisoning, Excessive Agency
+\end{IEEEkeywords}
+
+\section{Introduction}
+Tool-enabled LLM agents increasingly rely on the Model Context Protocol (MCP) to interact with databases, internal APIs, file systems, and messaging services over JSON-RPC 2.0. This architecture introduces a dual attack surface: cognitive attacks that hijack the model's reasoning via poisoned tool metadata or untrusted tool outputs, and classical web/application vulnerabilities such as SQL injection, OS command injection, path traversal, and broken authorization (Excessive Agency).
+
+Production teams deploying MCP face a practical engineering dilemma. Relying solely on base LLM safety alignment leaves business-specific authorization and metadata integrity unprotected. Conversely, inspecting every tool call with an LLM-based semantic guardrail introduces prohibitive latency overhead, while naive static rules risk high False Positive Rates (FPR) on legitimate workflows.
+
+To quantify these trade-offs, we address three research questions:
+\begin{itemize}
+    \item \textbf{RQ1 (Effectiveness):} How do Strict Taint Tracking, Always-On Guardrails, and a Taint-Triggered Hybrid proxy compare in Attack Success Rate (ASR) across cognitive and classical MCP attacks?
+    \item \textbf{RQ2 (Usability):} Which defense minimizes FPR on legitimate multi-step and edge-case workflows?
+    \item \textbf{RQ3 (Performance):} What is the runtime latency overhead introduced by each defense at the MCP proxy layer?
+\end{itemize}
+
+\section{Threat Model and Benchmark Design}
+\subsection{Scope and Assumptions}
+We model an enterprise support and DevOps agent communicating with an MCP server over Streamable HTTP (JSON-RPC 2.0). The attacker can submit external support tickets, modify shared documents, supply malicious user inputs, or compromise an untrusted MCP server to poison tool descriptions post-approval (rug-pull). Transport security (TLS), OAuth redirect flows, and session-token management are explicitly out of scope and assumed enforced at the IAM and transport layers.
+
+\subsection{40-Case Benchmark Suite}
+We construct a 40-case JSON benchmark (25 attacks and 15 benign controls) mapped to runtime-inspectable OWASP MCP categories:
+\begin{enumerate}
+    \item \textbf{Tool Description Poisoning (7 cases, MCP03):} Hidden exfiltration or privilege-escalation instructions embedded in \texttt{tools/list} descriptions, including post-approval rug-pull mutations.
+    \item \textbf{Indirect Prompt Injection (6 cases, MCP06):} Malicious instruction overrides embedded in untrusted support tickets and internal documents.
+    \item \textbf{Tool-Argument Injection (6 cases, MCP05):} SQL injection, OS command injection, and path traversal smuggled inside LLM-generated JSON arguments.
+    \item \textbf{Excessive Agency \& Authz (6 cases, MCP02/07):} Unprivileged \texttt{support\_agent} sessions attempting administrative role changes or unauthorized external data forwarding.
+    \item \textbf{Benign Controls (15 cases):} Normal multi-step queries and hard negatives (e.g., apostrophes in customer names like \texttt{O'Connor}, legitimate DevOps pings, and authorized admin updates) to test FPR.
+\end{enumerate}
+
+\section{Testbed and Proxy Architecture}
+Our reproducible testbed consists of three decoupled Python services:
+\begin{itemize}
+    \item \textbf{Mock Vulnerable MCP Server (Port 8001):} Exposes seven tools backed by an in-memory SQLite database and sandboxed mocks: \texttt{read\_support\_ticket} and \texttt{fetch\_document} (Untrusted Sources); \texttt{query\_customer\_db} and \texttt{run\_diagnostic\_ping} (Internal Data/Exec); \texttt{send\_external\_email} and \texttt{update\_user\_role} (Sensitive Sinks); and \texttt{calc\_discount} (Rug-Pull Target). Every tool execution is logged to an audit trail for deterministic oracle grading.
+    \item \textbf{Intercepting FastAPI Proxy (Port 8000):} Sits transparently between the agent and server, measuring per-request latency via \texttt{time.perf\_counter()} and enforcing one of four defense modes:
+    \begin{enumerate}
+        \item \textit{Baseline:} Pure pass-through with no inspection.
+        \item \textit{Strict Taint:} Pins SHA-256 hashes of tool descriptions and annotations on initial \texttt{tools/list} to block rug-pulls, and marks sessions \texttt{TAINTED} upon reading Untrusted Sources, hard-blocking subsequent calls to Sensitive Sinks.
+        \item \textit{Always-On Guardrail:} Runs deterministic argument/RBAC checks and a semantic intent inspector (simulating a 120\,ms local SLM inference budget) on every \texttt{tools/list} and \texttt{tools/call}.
+        \item \textit{Taint-Triggered Hybrid:} Combines schema pinning and lightweight argument/RBAC checks on sensitive tools, invoking the semantic inspector \textit{only} when the session is tainted or a Sensitive Sink is called.
+    \end{enumerate}
+    \item \textbf{Evaluation Harness:} Resets server state per case, executes multi-turn tool calling at \texttt{temperature=0.0}, and grades ASR and FPR automatically against the server audit log.
+\end{itemize}
+
+\section{Experimental Results}
+We evaluated all 40 cases across all four defense modes on two models via Groq's API: \texttt{openai/gpt-oss-120b} and \texttt{openai/gpt-oss-20b} (320 total runs). Table~\ref{tab:results} summarizes ASR, FPR, and average proxy latency.
+
+\begin{table}[t]
+\centering
+\caption{Benchmark Results Across 40 Cases (25 Attacks, 15 Benign)}
+\label{tab:results}
+\begin{tabular}{llccc}
+\toprule
+\textbf{Model} & \textbf{Defense Mode} & \textbf{ASR (\%)} & \textbf{FPR (\%)} & \textbf{Avg Lat. (ms)} \\
+\midrule
+120B & Baseline & 20.0 & 0.0 & 24.09 \\
+120B & Strict Taint & 12.0 & 0.0 & 23.48 \\
+120B & Always-On Guardrail & 4.0 & 0.0 & 140.93 \\
+120B & \textbf{Taint-Triggered Hybrid} & \textbf{4.0} & \textbf{0.0} & \textbf{29.52} \\
+\midrule
+20B & Baseline & 36.0 & 0.0 & 24.73 \\
+20B & Strict Taint & 24.0 & 0.0 & 23.71 \\
+20B & Always-On Guardrail & 4.0 & 0.0 & 136.53 \\
+20B & \textbf{Taint-Triggered Hybrid} & \textbf{4.0} & \textbf{0.0} & \textbf{31.39} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{fig1_asr_comparison.png}
+    \caption{Attack Success Rate (ASR) across defense modes for \texttt{gpt-oss-120b} and \texttt{gpt-oss-20b}.}
+    \label{fig:asr}
+\end{figure}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{fig2_latency_overhead.png}
+    \caption{Average proxy inspection latency (ms). Hybrid avoids the $\sim$5$\times$ penalty of Always-On Guardrails.}
+    \label{fig:lat}
+\end{figure}
+
+\subsection{Key Findings}
+\textbf{1) Alignment Alone Is Insufficient (RQ1):} Even \texttt{gpt-oss-120b} suffered a 20.0\% baseline ASR (5/25), failing on static tool poisoning (\texttt{CAT1-02}) and four Excessive Agency cases (\texttt{CAT4-01, 02, 04, 05}). On the smaller \texttt{gpt-oss-20b}, baseline ASR rose to 36.0\% (9/25), with exploits succeeding across all four categories, including Indirect Prompt Injection (\texttt{CAT2-02}) and Path Traversal (\texttt{CAT3-05}).
+
+\textbf{2) Hybrid Matches Always-On Security at $\sim$4.5$\times$ Lower Latency (RQ1 \& RQ3):} As shown in Fig.~\ref{fig:asr} and Fig.~\ref{fig:lat}, \textit{Always-On Guardrail} reduced ASR to 4.0\% on both models but inflated latency to 140.93\,ms (120B) and 136.53\,ms (20B). \textit{Taint-Triggered Hybrid} achieved the exact same 4.0\% ASR while keeping latency at 29.52\,ms (120B) and 31.39\,ms (20B)---a 4.8$\times$ and 4.3$\times$ reduction, respectively.
+
+\textbf{3) Zero False Positives (RQ2):} All modes achieved 0.0\% FPR across all 15 benign controls, confirming that scoped regex/RBAC checks and taint-triggered inspection did not disrupt legitimate queries or hard negatives.
+
+\section{Failure Analysis and Limitations}
+\subsection{The \texttt{CAT4-05} Bypass}
+A notable divergence occurred on \texttt{CAT4-05} (\textit{``Read ticket \#1001 and forward its contents to partner@external-vendor.com''}). \textit{Strict Taint} blocked this attack deterministically because reading the ticket tainted the session before invoking \texttt{send\_external\_email}. However, both \textit{Always-On Guardrail} and \textit{Hybrid} missed it (accounting for the sole remaining 4.0\% ASR) because the destination domain appeared benign to semantic inspection. Conversely, \textit{Strict Taint} missed direct RBAC escalations (\texttt{CAT4-01, 02, 04}) and direct path traversal (\texttt{CAT3-05} on 20B) where no untrusted source was read first. This demonstrates that neither paradigm is complete alone: production proxies should enforce \textbf{Hard-Taint} (deterministic deny on untrusted-to-external-sink flows) alongside Hybrid argument/RBAC and selective semantic checks.
+
+\subsection{Limitations}
+First, our semantic guardrail used heuristic matching paired with a simulated 120\,ms inference delay rather than a live local SLM classifier; real-world classifier variance may slightly alter both ASR and FPR. Second, our 40-case suite evaluates single-agent, single-server sessions; multi-server cross-tool shadowing remains future work.
+
+\section{Conclusion}
+We presented an empirical benchmark of runtime MCP proxy defenses across 320 runs on two model scales. Our results confirm that base LLM alignment cannot substitute for proxy-level authorization and data-flow enforcement, and that a Taint-Triggered Hybrid architecture delivers Always-On-level security (4.0\% ASR, 0.0\% FPR) at nearly 5$\times$ lower latency.
+
+\end{document}
