@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+title: "Runtime Security for Model Context Protocol (MCP) Agents: An Empirical Evaluation of Deterministic and Hybrid Defense Architectures"
+message: "If you use this benchmark, proxy testbed, or paper in your research, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: "Rastogi"
+    given-names: "Lakshya"
+    website: "https://lakshyarastogi25.github.io/"
+repository-code: "https://github.com/LakshyaRastogi25/mcp-security-benchmark"
+url: "https://github.com/LakshyaRastogi25/mcp-security-benchmark"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-23"
+keywords:
+  - model-context-protocol
+  - mcp-security
+  - llm-agent-security
+  - taint-tracking
+  - runtime-guardrails
+  - tool-poisoning
+  - prompt-injection

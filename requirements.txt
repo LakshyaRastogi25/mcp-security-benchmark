@@ -1,6 +1,7 @@
-fastapi
-uvicorn
-httpx
-openai
-pandas
-matplotlib
+fastapi==0.168.3
+uvicorn==0.58.0
+httpx==0.28.1
+openai==3.74.1
+pandas==3.1.2
+numpy==2.5.5
+matplotlib==3.11.2
