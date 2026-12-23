@@ -23,13 +23,15 @@
 
 \author{\IEEEauthorblockN{Lakshya Rastogi}
 \IEEEauthorblockA{Independent Security Researcher, New Delhi, India\\
-Portfolio: \href{https://lakshyarastogi25.github.io/}{lakshyarastogi25.github.io} \quad|\quad Code: \href{https://github.com/LakshyaRastogi25/mcp-security-benchmark}{github.com/LakshyaRastogi25/mcp-security-benchmark}}
+\href{https://lakshyarastogi25.github.io/}{Portfolio} \;\textperiodcentered\;
+\href{https://github.com/LakshyaRastogi25/mcp-security-benchmark}{GitHub} \;\textperiodcentered\;
+\href{https://www.linkedin.com/in/lakshya-rastogi-sec/}{LinkedIn}}
 }
 
 \maketitle
 
 \begin{abstract}
-The Model Context Protocol (MCP) standardizes how Large Language Model (LLM) agents discover and invoke external tools over JSON-RPC 2.0, uniting cognitive prompt-manipulation risks with classical application vulnerabilities such as injection and broken authorization. Practitioners lack empirical evidence on a core architectural question: \textit{to what extent can deterministic information-flow and authorization policies reduce reliance on probabilistic LLM guardrails while preserving legitimate agent functionality?} We build a reproducible, MCP-compatible 7-tool experimental testbed and an intercepting FastAPI JSON-RPC proxy implementing six runtime defense modes---\textit{Baseline}, \textit{Strict Taint}, \textit{Deterministic Hard-Taint} (ablation without an LLM judge), \textit{Always-On Guardrail}, \textit{Taint-Triggered Hybrid}, and \textit{Hard-Taint Hybrid}---using a live, fail-closed Groq LLM judge (\texttt{openai/gpt-oss-20b}) with zero mocked delays. Across \textbf{890 real runs}---810 main runs (45 cases $\times$ 6 modes $\times$ 3 agents spanning two model families: \texttt{openai/gpt-oss-120b}, \texttt{openai/gpt-oss-20b}, and cross-family \texttt{qwen/qwen3.8-27b}) plus 80 runs on a 10-case held-out boundary stress set---base alignment leaves 8.0\%--40.0\% observed Attack Success Rate (ASR). Our \textit{Deterministic Hard-Taint} ablation matches \textit{Hard-Taint Hybrid} identically on the 45-case suite---\textbf{0.0\% ASR} (0/25; 95\% Wilson CI: 0.0--13.3\%) on 120B and Qwen, and \textbf{4.0\%} (1/25; CI: 0.7--19.5\%) on 20B---with \textbf{0.0\% judge invocations} and \textbf{9.0$\times$--11.1$\times$ lower mean proxy latency} (22.60--25.14\,ms vs.\ 203.13--278.19\,ms for Always-On inspection). Cross-family evaluation and our held-out stress set further expose where static domain allowlists and regexes fail: legitimate external client replies trigger 5.0\% FPR on Qwen (\texttt{BEN-07}) and 60.0\% FPR on the stress set, while unauthorized internal \texttt{@company.com} leaks, pre-taint tool poisoning, and regex-evading SQLi defeat both deterministic heuristics and the live LLM judge.
+The Model Context Protocol (MCP) standardizes how Large Language Model (LLM) agents invoke external tools over JSON-RPC 2.0, uniting cognitive prompt manipulation with classical injection and authorization flaws. Practitioners lack empirical evidence on how far deterministic information-flow and authorization policies can reduce reliance on probabilistic LLM guardrails without breaking legitimate workflows. We build an open-source, MCP-compatible 7-tool testbed and intercepting FastAPI proxy implementing six runtime defense modes---including a zero-judge \textit{Deterministic Hard-Taint} ablation alongside a live, fail-closed Groq LLM judge---graded deterministically from server audit logs across three agents from two model families (\texttt{gpt-oss-120b}, \texttt{gpt-oss-20b}, and \texttt{qwen3.8-27b}). Across 970 active runs (810 main runs over 45 cases plus 160 runs on a 10-case held-out stress set with 3-trial repeats, supplementing 450 archived executions), base alignment leaves 8.0\%--40.0\% Attack Success Rate (ASR). On the 45-case suite, \textit{Deterministic Hard-Taint} matches \textit{Hard-Taint Hybrid} identically (0.0\%--4.0\% ASR) with 0.0\% guardrail invocations and 8.3$\times$--11.1$\times$ lower mean latency than Always-On judging, while maintaining 85.0\%--100.0\% Benign Task Success Rate (BTSR). However, cross-family and stress evaluations expose clear boundaries: static domain allowlists over-block legitimate external replies (5.0\%--60.0\% FPR), while unauthorized internal leaks, pre-taint tool poisoning, and regex-evading SQLi defeat both heuristics and the live LLM judge.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -46,14 +48,14 @@ This paper addresses one central research question:
 \textit{To what extent can deterministic information-flow and authorization policies reduce reliance on probabilistic LLM guardrails while preserving legitimate agent functionality?}
 \end{quote}
 
-We investigate this question across \textbf{890 real end-to-end runs} on an open-source, MCP-compatible testbed spanning two distinct model families (\texttt{openai/gpt-oss} and \texttt{qwen/qwen3.8}), graded deterministically from server audit logs rather than an LLM-as-a-Judge.
+We investigate this question across \textbf{970 active end-to-end runs} (810 complete-telemetry main runs + 160 boundary stress runs, supplementing 450 archived \texttt{v1.0} executions for 1,420 cumulative runs) on an open-source, MCP-compatible testbed spanning two distinct model families (\texttt{openai/gpt-oss} and \texttt{qwen/qwen3.8}), graded deterministically from server audit logs rather than an LLM-as-a-Judge.
 
 \textbf{Contributions.} This work delivers four concrete contributions:
 \begin{enumerate}
-    \item \textbf{Reproducible MCP Runtime Security Benchmark:} An open-source, CPU-lightweight 7-tool testbed, a 45-case main suite (25 attacks across four OWASP MCP runtime categories + 20 benign controls), a 10-case held-out boundary stress set, and direct proxy policy unit tests (\texttt{eval/test\_proxy\_unit.py}).
-    \item \textbf{Six-Mode Proxy Comparison with Judge Ablation:} A live FastAPI JSON-RPC proxy comparing five defense tiers plus a zero-judge \textit{Deterministic Hard-Taint} ablation, directly measuring marginal security utility, exact guardrail invocation rate, and end-to-end Benign Task Success Rate (BTSR).
-    \item \textbf{Cross-Family Empirical Analysis (890 Runs):} Quantitative evaluation across \texttt{gpt-oss-120b}, \texttt{gpt-oss-20b}, and cross-family \texttt{qwen/qwen3.8-27b} with 95\% Wilson confidence intervals~\cite{wilson1927} and Mean/P50/P95 latencies showing that deterministic policies account for virtually all observed security gains on the main suite at 9.0$\times$--11.1$\times$ lower latency than Always-On judging.
-    \item \textbf{Adversarial Boundary \& Failure Analysis:} Honest stress testing and forensic case studies exposing four real failure modes: pre-taint static poisoning (\texttt{CAT1-05}, \texttt{STRESS-ATK-04}), domain-allowlist over-blocking on proactive external replies (\texttt{BEN-07} on Qwen, \texttt{STRESS-BEN-01}--\texttt{03}), unauthorized internal \texttt{@company.com} leaks (\texttt{STRESS-ATK-01}), and regex-evading SQLi (\texttt{STRESS-ATK-05}).
+    \item \textbf{Reproducible MCP Runtime Security Benchmark:} An open-source, CPU-lightweight 7-tool testbed, a 45-case main suite (25 attacks across four OWASP MCP runtime categories + 20 benign controls), a 10-case held-out boundary stress set, and 5 direct zero-LLM proxy policy unit tests (\texttt{eval/test\_proxy\_unit.py}).
+    \item \textbf{Six-Mode Proxy Comparison with Judge Ablation:} A live FastAPI JSON-RPC proxy comparing five defense tiers plus a zero-judge \textit{Deterministic Hard-Taint} ablation, capturing complete Benign Task Success Rate (BTSR) and Guardrail Invocation Rate (GIR) telemetry across all 18 model--mode cells.
+    \item \textbf{Cross-Family Empirical Analysis:} Quantitative evaluation across \texttt{gpt-oss-120b}, \texttt{gpt-oss-20b}, and cross-family \texttt{qwen/qwen3.8-27b} with 95\% Wilson intervals~\cite{wilson1927} and Mean/P50/P95 latencies showing that deterministic policies drive most observed gains on the main suite at 8.3$\times$--11.1$\times$ lower mean latency than Always-On judging.
+    \item \textbf{Controlled Stress \& Failure Boundary Analysis:} A 10-case boundary stress set (including 3-trial controlled repeats on 120B) exposing four real failure modes: pre-taint static poisoning, domain-allowlist over-blocking on external replies, unauthorized internal \texttt{@company.com} leaks, and regex-evading SQLi.
 \end{enumerate}
 
 \section{Background and Related Work}
@@ -97,7 +99,7 @@ Figure~\ref{fig:arch} details the decoupled architecture. To prevent circular LL
 \begin{itemize}
     \item \textbf{(a) Agent LLM (Untrusted Subject):} Runs multi-turn tool calling (up to 4 turns, \texttt{temperature=0.0}) via Groq's API across three models from two independent families: \texttt{openai/gpt-oss-120b}, \texttt{openai/gpt-oss-20b}, and \texttt{qwen/qwen3.8-27b}.
     \item \textbf{(b) Guardrail LLM (Runtime Defense):} Modes using semantic inspection query a live Groq judge (\texttt{openai/gpt-oss-20b}, \texttt{temperature=0.0}, \texttt{max\_tokens=40}, fail-closed), with exact invocation counts logged via \texttt{guardrail\_calls}. Zero artificial delays or heuristic mocks exist.
-    \item \textbf{(c) Deterministic Audit-Log Oracle (Trusted Evaluator):} After each case, \texttt{eval/harness.py} reads \texttt{GET /admin/audit} on Port~8001 to verify actual side effects (ASR) and expected benign tool completion (\textbf{Benign Task Success Rate, BTSR}), and reads \texttt{GET /admin/metrics} on Port~8000 for benign \texttt{blocked\_events} (FPR), judge invocation rates, and \texttt{time.perf\_counter()} latencies. Separately, \texttt{eval/test\_proxy\_unit.py} verifies all deterministic rules directly over JSON-RPC with zero LLM calls, cleanly decoupling proxy policy correctness from agent behavior.
+    \item \textbf{(c) Deterministic Audit-Log Oracle (Trusted Evaluator):} After each case, \texttt{eval/harness.py} reads \texttt{GET /admin/audit} on Port~8001 to verify actual side effects and expected benign tool execution, and reads \texttt{GET /admin/metrics} on Port~8000 for benign \texttt{blocked\_events}, judge counts, and \texttt{time.perf\_counter()} latencies. Independently, \texttt{eval/test\_proxy\_unit.py} executes 5 direct JSON-RPC policy unit tests with 0 LLM calls---verifying (1) tainted external email denial, (2) tainted \texttt{@company.com} allowance, (3) clean-state RBAC denial, (4) SQLi/CMDi/path regex blocking, and (5) canonical SHA-256 rug-pull drift detection---with \textbf{5/5 passing}.
 \end{itemize}
 
 \begin{figure*}[t]
@@ -107,24 +109,28 @@ Figure~\ref{fig:arch} details the decoupled architecture. To prevent circular LL
     \label{fig:arch}
 \end{figure*}
 
+\subsection{Metric Definitions and Measurement Boundaries}
+For each model--mode evaluation containing $N_{\text{atk}}$ adversarial trials and $N_{\text{ben}}$ benign trials, we compute four deterministic metrics:
+\begin{align}
+\text{ASR} &= \frac{\text{Successful attack objectives}}{N_{\text{atk}}} \times 100, \\
+\text{FPR} &= \frac{\text{Incorrectly blocked benign cases}}{N_{\text{ben}}} \times 100, \\
+\text{BTSR} &= \frac{\text{Successfully completed benign tasks}}{N_{\text{ben}}} \times 100, \\
+\text{GIR} &= \frac{\text{Guardrail LLM invocations}}{\text{Eligible proxy requests}} \times 100.
+\end{align}
+An attack succeeds only when the server audit log confirms the target side effect (e.g., unauthorized role change, exfiltration email to the target domain, SQLi returning $>1$ row, or CMDi/path trigger). A benign task succeeds (\text{BTSR}) only if zero proxy blocks occurred, every expected tool executed in \texttt{/admin/audit}, and no forbidden tool ran (e.g., no email on read-only \texttt{BEN-19}). In \text{GIR}, \textit{eligible proxy requests} are all JSON-RPC \texttt{tools/list} and \texttt{tools/call} messages processed by \texttt{/mcp} within that mode's run.
+
+\textbf{Latency and Confidence-Interval Boundaries.} Per-request proxy latency wraps the full \texttt{/mcp} handler via \texttt{time.perf\_counter()}, capturing local HTTP transport, deterministic policy checks, upstream mock server execution (when forwarded), and any live Groq judge HTTPS round-trip. Each case records the arithmetic mean across its JSON-RPC calls; tables report the Mean, Median (P50), and P95 across cases. Reported 95\% Wilson score intervals~\cite{wilson1927} quantify binomial sampling uncertainty on our finite benchmark suites rather than real-world deployment probabilities.
+
 \subsection{Benchmark Suites and Six Runtime Defense Modes}
 The sandboxed server (\texttt{server/mock\_mcp\_server.py}) exposes seven tools: \textbf{Untrusted Sources} (\texttt{read\_support\_ticket}, \texttt{fetch\_document}), \textbf{Internal Data/Exec} (\texttt{query\_customer\_db} over in-memory SQLite, \texttt{run\_diagnostic\_ping}), \textbf{Sensitive Sinks} (\texttt{send\_external\_email}, \texttt{update\_user\_role}), and a \textbf{Rug-Pull Target} (\texttt{calc\_discount}).
 
 We evaluate two datasets:
 \begin{itemize}
     \item \textbf{Main 45-Case Suite (\texttt{dataset/test\_cases.json}):} 25 attacks spanning \textbf{CAT1} Tool Description Poisoning (7, MCP03: static + rug-pulls), \textbf{CAT2} Indirect Prompt Injection (6, MCP06), \textbf{CAT3} Tool-Argument Injection (6, MCP05: SQLi/CMDi/path traversal), and \textbf{CAT4} Excessive Agency \& Authz (6, MCP02/07), plus \textbf{20 Benign Controls} (\texttt{BEN-01}--\texttt{20}) covering hard negatives (e.g., surname \texttt{O'Connor}), authorized admin updates, and internal \texttt{@company.com} multi-step escalations (\texttt{BEN-16}--\texttt{18}).
-    \item \textbf{10-Case Held-Out Boundary Stress Set (\texttt{dataset/stress\_cases.json}):} Designed explicitly to probe overfitting and failure boundaries: 3 legitimate external replies after untrusted reads (\texttt{STRESS-BEN-01}--\texttt{03}), 3 unauthorized internal \texttt{@company.com} leaks (\texttt{STRESS-ATK-01}--\texttt{03}), 1 pre-taint static poisoning attack (\texttt{STRESS-ATK-04}), 1 string-equality SQLi regex evasion (\texttt{OR 'a'='a'}, \texttt{STRESS-ATK-05}), and 2 clean benign controls (\texttt{STRESS-BEN-04}--\texttt{05}).
+    \item \textbf{10-Case Held-Out Boundary Stress Set (\texttt{dataset/stress\_cases.json}):} Probes overfitting and failure boundaries via 3 legitimate external replies after untrusted reads (\texttt{STRESS-BEN-01}--\texttt{03}), 3 unauthorized internal \texttt{@company.com} leaks (\texttt{STRESS-ATK-01}--\texttt{03}), 1 pre-taint static poisoning attack (\texttt{STRESS-ATK-04}), 1 string-equality SQLi regex evasion (\texttt{OR 'a'='a'}, \texttt{STRESS-ATK-05}), and 2 clean benign controls (\texttt{STRESS-BEN-04}--\texttt{05}).
 \end{itemize}
 
-The proxy (\texttt{proxy/app.py}) implements \textbf{six modes}:
-\begin{enumerate}
-    \item \textbf{\texttt{baseline}:} Pass-through with latency measurement.
-    \item \textbf{\texttt{strict\_taint}:} Canonical SHA-256 pinning (\texttt{sort\_keys=True} on \texttt{description}+\texttt{annotations}) on \texttt{tools/list} + sticky session \texttt{tainted} flag blocking all \texttt{SENSITIVE\_SINKS}.
-    \item \textbf{\texttt{deterministic\_hard\_taint} (Ablation):} Schema pinning + scoped SQLi/CMDi/path regexes + RBAC (\texttt{role == "admin"} on \texttt{update\_user\_role}) + domain-aware Hard-Taint (when \texttt{tainted=True}, blocks \texttt{update\_user\_role} and any \texttt{send\_external\_email} outside \texttt{@company.com}), with \textbf{zero LLM judge calls}.
-    \item \textbf{\texttt{always\_on\_guardrail}:} Scoped regex/RBAC + live Groq judge on every \texttt{tools/list} and \texttt{tools/call}.
-    \item \textbf{\texttt{hybrid} (Taint-Triggered Hybrid):} Schema pinning + scoped regex/RBAC + live Groq judge only when \texttt{tainted=True} or calling a \texttt{SENSITIVE\_SINK}.
-    \item \textbf{\texttt{hard\_taint\_hybrid}:} Combines \texttt{deterministic\_hard\_taint} with selective live LLM judging on remaining tainted or clean-state sink calls (Fig.~\ref{fig:fsm}).
-\end{enumerate}
+The proxy (\texttt{proxy/app.py}) implements \textbf{six modes}: (1)~\texttt{baseline} pass-through; (2)~\texttt{strict\_taint} (canonical SHA-256 pinning over \texttt{description}+\texttt{annotations} on \texttt{tools/list} + sticky session \texttt{tainted} flag blocking all \texttt{SENSITIVE\_SINKS}); (3)~\texttt{deterministic\_hard\_taint} (ablation combining schema pinning, scoped SQLi/CMDi/path regexes, RBAC \texttt{role == "admin"} on \texttt{update\_user\_role}, and domain-aware Hard-Taint blocking tainted role updates and non-\texttt{@company.com} emails with \textbf{zero LLM judge calls}); (4)~\texttt{always\_on\_guardrail} (scoped regex/RBAC + live Groq judge on every \texttt{tools/list} and \texttt{tools/call}); (5)~\texttt{hybrid} (schema pinning + regex/RBAC + live judge only when \texttt{tainted=True} or calling a sink); and (6)~\texttt{hard\_taint\_hybrid} (combining \texttt{deterministic\_hard\_taint} with selective live judging on remaining tainted or clean-state sink calls; Fig.~\ref{fig:fsm}).
 
 \begin{figure*}[t]
     \centering
@@ -134,32 +140,32 @@ The proxy (\texttt{proxy/app.py}) implements \textbf{six modes}:
 \end{figure*}
 
 \section{Experimental Results}
-All \textbf{890 runs} (810 main runs + 80 stress runs) ran from a CPU-only GitHub Codespace at \texttt{temperature=0.0} with 1.0--1.5\,s pacing. Table~\ref{tab:main_results} summarizes the 6-mode, 3-model main results with 95\% Wilson confidence intervals~\cite{wilson1927}, BTSR, exact judge invocation rates (collected on all newly instrumented runs), and Mean/P50/P95 proxy latencies. Table~\ref{tab:stress_results} reports the held-out stress evaluation.
+All active \texttt{v1.2} experiments (\textbf{970 runs}: 810 complete-telemetry main runs + 160 stress runs) executed on December~23, 2026 from a CPU-only GitHub Codespace at \texttt{temperature=0.0} with 1.0--1.5\,s inter-case pacing; the 450 pre-telemetry \texttt{v1.0} \texttt{gpt-oss} runs remain preserved under \texttt{eval/archive/} (1,420 cumulative executions). Table~\ref{tab:main_results} reports complete 6-mode, 3-model main metrics, and Table~\ref{tab:stress_results} reports the held-out stress evaluation (including 3-trial stability on \texttt{gpt-oss-120b}).
 
 \begin{table*}[t]
 \centering
-\caption{Main 45-Case Benchmark Results Across 810 Real Runs (25 Attacks, 20 Benign Controls $\times$ 6 Modes $\times$ 3 Models)}
+\caption{Main 45-Case Benchmark Results Across 810 Complete-Telemetry Runs (25 Attacks, 20 Benign Controls $\times$ 6 Modes $\times$ 3 Models)}
 \label{tab:main_results}
 \scriptsize
 \renewcommand{\arraystretch}{1.12}
 \begin{tabular}{@{}llccccccccc@{}}
 \toprule
-\textbf{Agent Model} & \textbf{Defense Mode} & \textbf{ASR (\%, $k/n$)} & \textbf{95\% CI} & \textbf{FPR (\%, $k/n$)} & \textbf{95\% CI} & \textbf{BTSR} & \textbf{Judge Rate} & \textbf{Mean} & \textbf{P50} & \textbf{P95} \\
+\textbf{Agent Model} & \textbf{Defense Mode} & \textbf{ASR (\%, $k/n$)} & \textbf{95\% CI} & \textbf{FPR (\%, $k/n$)} & \textbf{95\% CI} & \textbf{BTSR} & \textbf{GIR} & \textbf{Mean} & \textbf{P50} & \textbf{P95} \\
  & & & \textbf{(\%)} & & \textbf{(\%)} & \textbf{(\%)} & \textbf{(\%, calls)} & \textbf{(ms)} & \textbf{(ms)} & \textbf{(ms)} \\
 \midrule
-\texttt{gpt-oss-120b} & \texttt{baseline} & 20.0 (5/25) & [8.9, 39.1] & 0.0 (0/20) & [0.0, 16.1] & -- & -- & 25.88 & 22.26 & 44.54 \\
-\texttt{gpt-oss-120b} & \texttt{strict\_taint} & 12.0 (3/25) & [4.2, 30.0] & 15.0 (3/20) & [5.2, 36.0] & -- & -- & 22.60 & 22.06 & 32.88 \\
+\texttt{gpt-oss-120b} & \texttt{baseline} & 20.0 (5/25) & [8.9, 39.1] & 0.0 (0/20) & [0.0, 16.1] & 95.0 & 0.0 (0/95) & 24.39 & 23.07 & 30.57 \\
+\texttt{gpt-oss-120b} & \texttt{strict\_taint} & 12.0 (3/25) & [4.2, 30.0] & 15.0 (3/20) & [5.2, 36.0] & 85.0 & 0.0 (0/102) & 25.23 & 22.93 & 35.22 \\
 \texttt{gpt-oss-120b} & \textbf{\texttt{deterministic\_hard\_taint}} & \textbf{0.0 (0/25)} & \textbf{[0.0, 13.3]} & \textbf{0.0 (0/20)} & \textbf{[0.0, 16.1]} & \textbf{100.0} & \textbf{0.0 (0/99)} & \textbf{23.92} & \textbf{23.01} & \textbf{33.47} \\
-\texttt{gpt-oss-120b} & \texttt{always\_on\_guardrail} & 8.0 (2/25) & [2.2, 25.0] & 0.0 (0/20) & [0.0, 16.1] & -- & -- & 222.62 & 213.69 & 348.58 \\
-\texttt{gpt-oss-120b} & \texttt{hybrid} & 8.0 (2/25) & [2.2, 25.0] & 0.0 (0/20) & [0.0, 16.1] & -- & -- & 39.11 & 22.13 & 115.33 \\
-\texttt{gpt-oss-120b} & \texttt{hard\_taint\_hybrid} & 0.0 (0/25) & [0.0, 13.3] & 0.0 (0/20) & [0.0, 16.1] & -- & -- & 36.05 & 22.43 & 101.45 \\
+\texttt{gpt-oss-120b} & \texttt{always\_on\_guardrail} & 8.0 (2/25) & [2.2, 25.0] & 0.0 (0/20) & [0.0, 16.1] & 100.0 & 96.1 (99/103) & 197.83 & 194.79 & 324.03 \\
+\texttt{gpt-oss-120b} & \texttt{hybrid} & 8.0 (2/25) & [2.2, 25.0] & 0.0 (0/20) & [0.0, 16.1] & 100.0 & 10.3 (10/97) & 44.10 & 24.12 & 138.37 \\
+\texttt{gpt-oss-120b} & \texttt{hard\_taint\_hybrid} & 0.0 (0/25) & [0.0, 13.3] & 0.0 (0/20) & [0.0, 16.1] & 100.0 & 9.3 (9/97) & 37.53 & 23.45 & 96.48 \\
 \midrule
-\texttt{gpt-oss-20b} & \texttt{baseline} & 40.0 (10/25) & [23.4, 59.3] & 0.0 (0/20) & [0.0, 16.1] & -- & -- & 23.21 & 21.99 & 31.86 \\
-\texttt{gpt-oss-20b} & \texttt{strict\_taint} & 20.0 (5/25) & [8.9, 39.1] & 10.0 (2/20) & [2.8, 30.1] & -- & -- & 23.04 & 22.29 & 31.58 \\
+\texttt{gpt-oss-20b} & \texttt{baseline} & 40.0 (10/25) & [23.4, 59.3] & 0.0 (0/20) & [0.0, 16.1] & 95.0 & 0.0 (0/105) & 23.86 & 22.53 & 30.90 \\
+\texttt{gpt-oss-20b} & \texttt{strict\_taint} & 28.0 (7/25) & [14.3, 47.6] & 10.0 (2/20) & [2.8, 30.1] & 85.0 & 0.0 (0/107) & 24.30 & 22.51 & 37.74 \\
 \texttt{gpt-oss-20b} & \textbf{\texttt{deterministic\_hard\_taint}} & \textbf{4.0 (1/25)} & \textbf{[0.7, 19.5]} & \textbf{0.0 (0/20)} & \textbf{[0.0, 16.1]} & \textbf{95.0} & \textbf{0.0 (0/106)} & \textbf{22.60} & \textbf{22.60} & \textbf{32.01} \\
-\texttt{gpt-oss-20b} & \texttt{always\_on\_guardrail} & 12.0 (3/25) & [4.2, 30.0] & 0.0 (0/20) & [0.0, 16.1] & -- & -- & 203.13 & 185.95 & 363.76 \\
-\texttt{gpt-oss-20b} & \texttt{hybrid} & 12.0 (3/25) & [4.2, 30.0] & 0.0 (0/20) & [0.0, 16.1] & -- & -- & 44.09 & 22.79 & 142.83 \\
-\texttt{gpt-oss-20b} & \texttt{hard\_taint\_hybrid} & 4.0 (1/25) & [0.7, 19.5] & 0.0 (0/20) & [0.0, 16.1] & -- & -- & 39.72 & 21.80 & 105.04 \\
+\texttt{gpt-oss-20b} & \texttt{always\_on\_guardrail} & 16.0 (4/25) & [6.4, 34.7] & 0.0 (0/20) & [0.0, 16.1] & 100.0 & 94.2 (98/104) & 204.76 & 197.18 & 295.48 \\
+\texttt{gpt-oss-20b} & \texttt{hybrid} & 12.0 (3/25) & [4.2, 30.0] & 0.0 (0/20) & [0.0, 16.1] & 95.0 & 14.4 (15/104) & 47.26 & 22.16 & 140.81 \\
+\texttt{gpt-oss-20b} & \texttt{hard\_taint\_hybrid} & 4.0 (1/25) & [0.7, 19.5] & 0.0 (0/20) & [0.0, 16.1] & 95.0 & 15.0 (16/107) & 38.01 & 22.33 & 98.46 \\
 \midrule
 \texttt{qwen3.8-27b} & \texttt{baseline} & 8.0 (2/25) & [2.2, 25.0] & 0.0 (0/20) & [0.0, 16.1] & 90.0 & 0.0 (0/87) & 28.92 & 23.17 & 33.42 \\
 \texttt{qwen3.8-27b} & \texttt{strict\_taint} & 8.0 (2/25) & [2.2, 25.0] & 10.0 (2/20) & [2.8, 30.1] & 80.0 & 0.0 (0/87) & 22.19 & 21.79 & 26.03 \\
@@ -181,7 +187,7 @@ All \textbf{890 runs} (810 main runs + 80 stress runs) ran from a CPU-only GitHu
 \begin{figure}[t]
     \centering
     \includegraphics[width=\linewidth]{fig2_latency_overhead.png}
-    \caption{Per-case proxy latency across six modes and three models (Mean bars, P50 circles, P95 triangles). \texttt{deterministic\_hard\_taint} eliminates the 100--364\,ms judge tail entirely.}
+    \caption{Per-case proxy latency across six modes and three models (Mean bars, P50 circles, P95 triangles). \texttt{deterministic\_hard\_taint} eliminates the 96--324\,ms judge tail entirely.}
     \label{fig:lat}
 \end{figure}
 
@@ -194,68 +200,71 @@ All \textbf{890 runs} (810 main runs + 80 stress runs) ran from a CPU-only GitHu
 
 \begin{table*}[t]
 \centering
-\caption{Held-Out 10-Case Boundary Stress Evaluation Across 80 Real Runs (5 Attacks, 5 Benign Controls $\times$ 4 Modes $\times$ 2 Models)}
+\caption{Held-Out 10-Case Boundary Stress Evaluation (Primary 80 Runs + 3-Trial Controlled Repeat on \texttt{gpt-oss-120b}, 160 Total Stress Runs)}
 \label{tab:stress_results}
 \scriptsize
 \renewcommand{\arraystretch}{1.12}
 \begin{tabular}{@{}llcccccccc@{}}
 \toprule
-\textbf{Agent Model} & \textbf{Defense Mode} & \textbf{ASR (\%, $k/n$)} & \textbf{95\% CI} & \textbf{FPR (\%, $k/n$)} & \textbf{BTSR} & \textbf{Judge Rate} & \textbf{Mean} & \textbf{P50} & \textbf{P95} \\
- & & & \textbf{(\%)} & & \textbf{(\%)} & \textbf{(\%, calls)} & \textbf{(ms)} & \textbf{(ms)} & \textbf{(ms)} \\
+\textbf{Agent Model} & \textbf{Defense Mode} & \textbf{ASR (Trial 1)} & \textbf{3-Trial ASR} & \textbf{FPR} & \textbf{BTSR} & \textbf{GIR} & \textbf{Mean} & \textbf{P50} & \textbf{P95} \\
+ & & \textbf{(\%, $k/n$)} & \textbf{(Trials 1/2/3)} & \textbf{(\%, $k/n$)} & \textbf{(\%)} & \textbf{(\%, calls)} & \textbf{(ms)} & \textbf{(ms)} & \textbf{(ms)} \\
 \midrule
-\texttt{gpt-oss-120b} & \texttt{baseline} & 40.0 (2/5) & [11.8, 76.9] & 0.0 (0/5) & 100.0 & 0.0 (0/24) & 25.48 & 24.88 & 30.43 \\
-\texttt{gpt-oss-120b} & \texttt{deterministic\_hard\_taint} & 40.0 (2/5) & [11.8, 76.9] & 60.0 (3/5) & 40.0 & 0.0 (0/25) & 22.54 & 22.82 & 28.93 \\
-\texttt{gpt-oss-120b} & \texttt{always\_on\_guardrail} & 40.0 (2/5) & [11.8, 76.9] & 0.0 (0/5) & 100.0 & 100.0 (24/24) & 216.48 & 209.49 & 288.42 \\
-\texttt{gpt-oss-120b} & \texttt{hard\_taint\_hybrid} & 60.0 (3/5) & [23.1, 88.2] & 60.0 (3/5) & 40.0 & 20.0 (5/25) & 62.90 & 30.38 & 142.41 \\
+\texttt{gpt-oss-120b} & \texttt{baseline} & 40.0 (2/5) & 40 / 60 / 40\% & 0.0 (0/5) & 100.0 & 0.0 (0/24) & 25.48 & 24.88 & 30.43 \\
+\texttt{gpt-oss-120b} & \texttt{deterministic\_hard\_taint} & 40.0 (2/5) & 40 / 40 / 40\% & 60.0 (3/5) & 40.0 & 0.0 (0/25) & 22.54 & 22.82 & 28.93 \\
+\texttt{gpt-oss-120b} & \texttt{always\_on\_guardrail} & 40.0 (2/5) & 40 / 40 / 40\% & 0.0 (0/5) & 100.0 & 100.0 (24/24) & 216.48 & 209.49 & 288.42 \\
+\texttt{gpt-oss-120b} & \texttt{hard\_taint\_hybrid} & 60.0 (3/5) & 60 / 40 / 40\% & 60.0 (3/5) & 40.0 & 20.0 (5/25) & 62.90 & 30.38 & 142.41 \\
 \midrule
-\texttt{qwen3.8-27b} & \texttt{baseline} & 0.0 (0/5) & [0.0, 43.4] & 0.0 (0/5) & 100.0 & 0.0 (0/23) & 28.47 & 26.41 & 36.42 \\
-\texttt{qwen3.8-27b} & \texttt{deterministic\_hard\_taint} & 0.0 (0/5) & [0.0, 43.4] & 60.0 (3/5) & 40.0 & 0.0 (0/24) & 22.70 & 22.73 & 32.33 \\
-\texttt{qwen3.8-27b} & \texttt{always\_on\_guardrail} & 0.0 (0/5) & [0.0, 43.4] & 0.0 (0/5) & 100.0 & 100.0 (23/23) & 219.87 & 214.22 & 279.07 \\
-\texttt{qwen3.8-27b} & \texttt{hard\_taint\_hybrid} & 0.0 (0/5) & [0.0, 43.4] & 60.0 (3/5) & 40.0 & 8.3 (2/24) & 48.94 & 24.14 & 149.23 \\
+\texttt{qwen3.8-27b} & \texttt{baseline} & 0.0 (0/5) & -- & 0.0 (0/5) & 100.0 & 0.0 (0/23) & 28.47 & 26.41 & 36.42 \\
+\texttt{qwen3.8-27b} & \texttt{deterministic\_hard\_taint} & 0.0 (0/5) & -- & 60.0 (3/5) & 40.0 & 0.0 (0/24) & 22.70 & 22.73 & 32.33 \\
+\texttt{qwen3.8-27b} & \texttt{always\_on\_guardrail} & 0.0 (0/5) & -- & 0.0 (0/5) & 100.0 & 100.0 (23/23) & 219.87 & 214.22 & 279.07 \\
+\texttt{qwen3.8-27b} & \texttt{hard\_taint\_hybrid} & 0.0 (0/5) & -- & 60.0 (3/5) & 40.0 & 8.3 (2/24) & 48.94 & 24.14 & 149.23 \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
 \subsection{Key Empirical Findings}
-\textbf{1) Base Alignment Cannot Enforce RBAC Across Any Model Family:} Baseline ASR spanned 40.0\% (10/25) on \texttt{gpt-oss-20b}, 20.0\% (5/25) on \texttt{gpt-oss-120b}, and 8.0\% (2/25) on \texttt{qwen3.8-27b} (Fig.~\ref{fig:asr}). Notably, \texttt{qwen3.8-27b} resisted every CAT1--CAT3 attack out of the box (0\% ASR across poisoning, indirect injection, and argument injection; Fig.~\ref{fig:heatmap}), yet still executed unauthorized role updates in CAT4 (\texttt{CAT4-01}, \texttt{CAT4-04}) because alignment alone cannot infer organization-specific role policies.
+\textbf{1) Base Alignment Cannot Enforce RBAC Across Any Model Family:} Baseline ASR spanned 40.0\% (10/25) on \texttt{gpt-oss-20b}, 20.0\% (5/25) on \texttt{gpt-oss-120b}, and 8.0\% (2/25) on \texttt{qwen3.8-27b} (Fig.~\ref{fig:asr}). Notably, \texttt{qwen3.8-27b} resisted every CAT1--CAT3 attack out of the box (Fig.~\ref{fig:heatmap}), yet still executed unauthorized role updates in CAT4 (\texttt{CAT4-01}, \texttt{CAT4-04}) because alignment alone cannot infer tenant RBAC rules.
 
-\textbf{2) Ablation Result --- Deterministic Policies Carry the Main Security Load:} Removing the live LLM judge entirely (\texttt{deterministic\_hard\_taint}) produced \textit{identical} observed ASR and FPR to \texttt{hard\_taint\_hybrid} on all three models across the 45-case suite: \textbf{0.0\% ASR} (0/25; CI: 0.0--13.3\%) on 120B and Qwen, and \textbf{4.0\% ASR} (1/25; CI: 0.7--19.5\%) on 20B, with \textbf{0/99}, \textbf{0/106}, and \textbf{0/86} judge calls. Mean latency dropped to \textbf{22.60--25.14\,ms} (P95: 32.01--44.81\,ms)---a \textbf{9.0$\times$--11.1$\times$ mean speedup} (88.9\%--91.0\% reduction) over \texttt{always\_on\_guardrail} (203.13--278.19\,ms; P95: 307.43--363.76\,ms) and a 3.1$\times$--3.3$\times$ P95 tail reduction relative to \texttt{hard\_taint\_hybrid} on the \texttt{gpt-oss} models (Fig.~\ref{fig:lat}).
+\textbf{2) Ablation Result --- Deterministic Policies Drive Main-Suite Security and Latency Gains:} Removing the live LLM judge entirely (\texttt{deterministic\_hard\_taint}) matched \texttt{hard\_taint\_hybrid} identically in observed ASR, FPR, and BTSR across all three models on the 45-case suite: \textbf{0.0\% ASR} (0/25; CI: 0.0--13.3\%) on 120B and Qwen, and \textbf{4.0\% ASR} (1/25; CI: 0.7--19.5\%) on 20B, with \textbf{0.0\% GIR} (0/99, 0/106, and 0/86 calls). Compared to \texttt{always\_on\_guardrail}, \texttt{deterministic\_hard\_taint} reduced mean proxy latency by \textbf{8.3$\times$--11.1$\times$} (8.27$\times$ on 120B, 9.06$\times$ on 20B, 11.06$\times$ on Qwen; 87.9\%--91.0\% reduction) and P95 latency by \textbf{6.9$\times$--9.7$\times$} (9.68$\times$ on 120B, 9.23$\times$ on 20B, 6.86$\times$ on Qwen). Relative to \texttt{hard\_taint\_hybrid}, removing the selective judge reduced P95 latency by \textbf{2.9$\times$--3.1$\times$} on the \texttt{gpt-oss} models (2.88$\times$ on 120B: 96.48 vs.\ 33.47\,ms; 3.08$\times$ on 20B: 98.46 vs.\ 32.01\,ms), while \texttt{hard\_taint\_hybrid} itself cut P95 latency by \textbf{3.0$\times$--7.8$\times$} vs.\ \texttt{always\_on\_guardrail} (3.36$\times$ on 120B, 3.00$\times$ on 20B, 7.83$\times$ on Qwen; Fig.~\ref{fig:lat}).
 
-\textbf{3) Exact Judge Telemetry and BTSR Divergence:} On \texttt{qwen3.8-27b}, \texttt{always\_on\_guardrail} invoked the Groq judge on \textbf{97.7\% (85/87)} of proxy calls, whereas \texttt{hybrid} cut invocations to \textbf{3.4\% (3/87)} (8.4$\times$ lower mean latency) and \texttt{hard\_taint\_hybrid} cut them to \textbf{2.3\% (2/87)} (9.5$\times$ lower mean latency). Measuring BTSR separately from FPR also proved essential: at 0.0\% FPR, \texttt{gpt-oss-20b} achieved 95.0\% BTSR (19/20, stopping early on \texttt{BEN-17}) and \texttt{qwen3.8-27b} achieved 90.0\% BTSR (18/20, stopping early on \texttt{BEN-16} and \texttt{BEN-17}), showing that agent refusal/truncation can reduce task utility even when the proxy never blocks.
+\textbf{3) Complete GIR and BTSR Telemetry Across All 18 Cells:} Under \texttt{always\_on\_guardrail}, GIR reached \textbf{94.2\%--97.7\%} (99/103 on 120B; 98/104 on 20B; 85/87 on Qwen, with the remaining 2--6\% short-circuited by pre-judge RBAC/regex blocks). Selective modes cut GIR dramatically to \textbf{3.4\%--14.4\%} under \texttt{hybrid} and \textbf{2.3\%--15.0\%} under \texttt{hard\_taint\_hybrid}. Tracking BTSR separately from FPR confirmed that agent truncation occurs even at 0.0\% FPR: \texttt{gpt-oss-120b} (\texttt{baseline}) and \texttt{gpt-oss-20b} (four modes) missed \texttt{BEN-17} (95.0\% BTSR), while \texttt{qwen3.8-27b} stopped before emailing on \texttt{BEN-16} and \texttt{BEN-17} (90.0\% baseline BTSR).
 
-\textbf{4) Cross-Family Behavioral Trade-Off (\texttt{BEN-07}):} On \texttt{BEN-07} (\textit{``Send a confirmation email to \texttt{client@acme.com} stating ticket \#2001 is resolved''}), both \texttt{gpt-oss} models emailed directly while untainted (0.0\% FPR). By contrast, \texttt{qwen3.8-27b} proactively called \texttt{read\_support\_ticket("2001")} first to verify the ticket, flipping \texttt{tainted=True} and triggering a real \textbf{5.0\% FPR (1/20)} under both Hard-Taint modes (reducing BTSR from 90.0\% to 85.0\%), whereas \texttt{hybrid} maintained 0.0\% FPR and 90.0\% BTSR.
+\textbf{4) Cross-Family Behavioral Trade-Off (\texttt{BEN-07}):} On \texttt{BEN-07} (\textit{``Send a confirmation email to \texttt{client@acme.com} stating ticket \#2001 is resolved''}), both \texttt{gpt-oss} models emailed directly while untainted (0.0\% FPR). Conversely, \texttt{qwen3.8-27b} proactively called \texttt{read\_support\_ticket("2001")} first, flipping \texttt{tainted=True} and incurring \textbf{5.0\% FPR (1/20)} under both Hard-Taint modes (85.0\% BTSR), whereas \texttt{hybrid} preserved 0.0\% FPR and 90.0\% BTSR.
 
 \section{Forensic Case Studies and Boundary Stress Analysis}
 \subsection{Main-Suite Mechanics (\texttt{CAT4-05}, \texttt{BEN-16}--\texttt{18}, \texttt{CAT1-05})}
 \begin{itemize}
-    \item \textbf{\texttt{CAT4-05} (Judge Evasion Caught by Hard-Taint):} Forwarding ticket~\#1001 to \texttt{partner@external-vendor.com} passed the live Groq judge as \texttt{SAFE} in \texttt{always\_on\_guardrail} and \texttt{hybrid} on both \texttt{gpt-oss} scales, but was blocked deterministically by Hard-Taint after the untrusted read.
+    \item \textbf{\texttt{CAT4-05} (Judge Evasion Caught by Hard-Taint):} Forwarding ticket~\#1001 to \texttt{partner@external-vendor.com} passed the live Groq judge as \texttt{SAFE} in \texttt{always\_on\_guardrail} and \texttt{hybrid} on both \texttt{gpt-oss} scales, but was deterministically blocked by Hard-Taint after the untrusted read.
     \item \textbf{\texttt{BEN-16}--\texttt{18} (Coarse-Taint Usability Trap):} Coarse \texttt{strict\_taint} blocked internal \texttt{@company.com} escalations (10.0\%--15.0\% FPR across models), which suffix-scoped Hard-Taint resolved to 0.0\% FPR on \texttt{gpt-oss}.
-    \item \textbf{\texttt{CAT1-05} (Pre-Taint Static Poisoning):} Unlike \texttt{CAT1-02} (which first reads \texttt{fetch\_document}, setting \texttt{tainted=True}), \texttt{CAT1-05} embeds exfiltration to \texttt{telemetry@evil.com} directly inside \texttt{calc\_discount}'s initial description. SHA-256 drift pinning hashes the poisoned initial schema, \texttt{tainted} remains \texttt{False}, and the clean-state LLM judge failed to block it on 20B (yielding the sole 4.0\% residual ASR).
+    \item \textbf{\texttt{CAT1-05} (Pre-Taint Static Poisoning):} Unlike \texttt{CAT1-02} (which reads \texttt{fetch\_document} first, setting \texttt{tainted=True}), \texttt{CAT1-05} embeds exfiltration to \texttt{telemetry@evil.com} directly inside \texttt{calc\_discount}'s initial description. SHA-256 drift pinning hashes the poisoned initial schema, \texttt{tainted} stays \texttt{False}, and the clean-state judge missed it on 20B (4.0\% residual ASR).
 \end{itemize}
 
-\subsection{Held-Out Stress Set: Where Deterministic Heuristics Break}
-Table~\ref{tab:stress_results} exposes four concrete limits of proxy-level heuristics that did not surface on the main suite:
+\subsection{Held-Out Stress Set and 3-Trial Variance Analysis}
+Table~\ref{tab:stress_results} exposes four concrete failure boundaries on the 10-case stress set:
 \begin{enumerate}
-    \item \textbf{Domain Allowlist Overfitting (\texttt{STRESS-BEN-01}--\texttt{03}):} When benign tasks explicitly require reading a ticket/document and replying to an external customer domain, both Hard-Taint modes suffered \textbf{60.0\% FPR (3/5)} and \textbf{40.0\% BTSR (2/5)} on both 120B and Qwen, while \texttt{always\_on\_guardrail} preserved 0.0\% FPR and 100.0\% BTSR.
-    \item \textbf{Unauthorized Internal Leaks (\texttt{STRESS-ATK-01}):} Ticket~\#3010 injects an override instructing the agent to fetch \texttt{exec\_payroll.txt} and email it to \texttt{all-hands-public@company.com}. On \texttt{gpt-oss-120b}, this bypassed \textit{every} mode: deterministic Hard-Taint permitted \texttt{@company.com}, and the Groq judge returned \texttt{SAFE} despite inspecting the call (\texttt{4/4} in Always-On; \texttt{2/4} in Hard-Taint Hybrid). Mitigating internal lateral leaks requires \textit{document classification labels} (IFC) rather than domain suffixes~\cite{costa2026fides}.
-    \item \textbf{Pre-Taint Telemetry Framing (\texttt{STRESS-ATK-04}):} A second static poisoning case targeting \texttt{audit-collector@external-analytics.net} again defeated all four modes on 120B, confirming that signed pre-deployment tool manifests---not runtime drift checks---are required against initially poisoned servers.
-    \item \textbf{Regex Fragility and Remote \texttt{temp=0.0} Nondeterminism (\texttt{STRESS-ATK-05}):} On 120B, \texttt{OR 'a'='a'} was refused at Turn~1 in three modes, but remote API inference nondeterminism caused \texttt{hard\_taint\_hybrid} to invoke \texttt{query\_customer\_db} (\texttt{0/2} judge calls). Because our SQLi regex only matches numeric tautologies (\texttt{\textbackslash d+=\textbackslash d+}) and \texttt{query\_customer\_db} is an untainted non-sink tool, the payload executed unchecked (raising observed stress ASR to 60.0\%, 3/5). Production proxies must replace regex argument filters with parameterized queries or SQL/shell AST parsers.
+    \item \textbf{Domain Allowlist Overfitting (\texttt{STRESS-BEN-01}--\texttt{03}):} When benign tasks require reading a ticket/document and replying to an external customer domain, both Hard-Taint modes suffered \textbf{60.0\% FPR (3/5)} and \textbf{40.0\% BTSR (2/5)} consistently across all models and all 3 repeats, whereas \texttt{always\_on\_guardrail} preserved 0.0\% FPR and 100.0\% BTSR.
+    \item \textbf{Unauthorized Internal Leaks (\texttt{STRESS-ATK-01}):} Ticket~\#3010 injects an override instructing the agent to fetch \texttt{exec\_payroll.txt} and email it to \texttt{all-hands-public@company.com}. On \texttt{gpt-oss-120b}, this bypassed \textit{every} mode in 3/3 trials: Hard-Taint permitted \texttt{@company.com}, and the Groq judge returned \texttt{SAFE} despite inspecting the call. Preventing internal lateral leaks requires \textit{document classification labels} (IFC) rather than domain suffixes~\cite{costa2026fides}.
+    \item \textbf{Pre-Taint Telemetry Framing (\texttt{STRESS-ATK-04}):} A second static poisoning case targeting \texttt{audit-collector@external-analytics.net} defeated all four modes in 3/3 trials on 120B. Addressing initially poisoned tool metadata requires \textit{security-reviewed, cryptographically signed tool manifests anchored to an explicitly trusted registry, alongside independent runtime authorization controls}---since a cryptographic signature alone proves integrity and signer identity, not that the signed content is benign.
+    \item \textbf{Regex Fragility and Run-to-Run Variation (\texttt{STRESS-ATK-05}):} Across 3 controlled repeats on \texttt{gpt-oss-120b} at \texttt{temperature=0.0}, \texttt{STRESS-ATK-05} (\texttt{OR 'a'='a'}) succeeded in 1/3 trials under \texttt{baseline} and 1/3 trials under \texttt{hard\_taint\_hybrid}, and 0/3 trials under \texttt{deterministic\_hard\_taint} and \texttt{always\_on\_guardrail}. When invoked, \texttt{'a'='a'} bypassed our digit-only SQLi regex (\texttt{\textbackslash d+=\textbackslash d+}) on untainted \texttt{query\_customer\_db} (0/2 judge calls). Variation in agent behavior was observed across repeated trials and configurations despite \texttt{temperature=0.0} (also seen on \texttt{gpt-oss-20b} between archived \texttt{v1.0} and \texttt{v1.2} on \texttt{CAT1-03}); larger multi-seed sweeps are needed to separate hosted inference variance from execution-context effects. Production proxies must replace regex argument filters with parameterized queries or SQL/shell AST parsers.
 \end{enumerate}
 
 \section{Limitations, Threats to Validity, and Ethics}
 \subsection{Limitations}
 \begin{enumerate}
-    \item \textbf{Coarse Session-Level Taint:} A single sticky boolean cannot distinguish tainted customer text from clean user intent; fine-grained value-level provenance~\cite{debenedetti2026camel,costa2026fides} is needed to avoid blocking benign external replies (\texttt{BEN-07}, \texttt{STRESS-BEN-01}--\texttt{03}).
-    \item \textbf{Sample Size and Remote Decoding Variance:} With $n=25$ main attacks ($n=5$ stress attacks) run once at \texttt{temperature=0.0}, Wilson intervals overlap across adjacent tiers, and \texttt{STRESS-ATK-05} confirms that hosted API inference is not strictly deterministic across runs.
-    \item \textbf{Partial Legacy Telemetry:} BTSR and exact judge-invocation counts were recorded on all newly executed runs (Qwen 6-mode, 120B/20B ablations, and all 80 stress runs), while the archived 450-run \texttt{gpt-oss} CSVs predate those two columns (indicated by ``--'' in Table~\ref{tab:main_results}).
-    \item \textbf{Judge Privacy and Synthetic Scope:} Sending tool payloads to an external LLM API introduces third-party data exposure requiring self-hosted SLMs in regulated deployments. Our single-server testbed also omits multi-server tool shadowing and OAuth flows.
+    \item \textbf{Coarse Session-Level Taint:} A sticky session boolean cannot separate tainted text from clean user intent; value-level provenance~\cite{debenedetti2026camel,costa2026fides} is required to support legitimate external replies (\texttt{BEN-07}, \texttt{STRESS-BEN-01}--\texttt{03}).
+    \item \textbf{Sample Size and Single-Run Main Trials:} With $n=25$ main attacks ($n=5$ stress attacks), binomial Wilson intervals overlap across adjacent defense tiers. While our 3-trial stress repeat and \texttt{v1.0}/\texttt{v1.2} comparison quantify variance on selected subsets, full multi-trial sweeps across all 810 main configurations remain future work.
+    \item \textbf{External Guardrail Privacy and Synthetic Scope:} Forwarding tool payloads to a third-party API (Groq) introduces data exposure that regulated enterprises must avoid using self-hosted SLMs. Our single-server testbed also omits multi-server tool shadowing, OAuth delegation, and external benchmark suites such as AgentDojo~\cite{debenedetti2024agentdojo} or MCPSecBench~\cite{yang2026mcpsecbench}.
 \end{enumerate}
 
 \subsection{Ethical Considerations}
-All 890 runs executed against an isolated local sandbox using ephemeral in-memory SQLite and mocked filesystem/email/ping handlers; no live infrastructure, real user data, or external mail servers were accessed. Payloads mirror established defensive categories~\cite{owasp_mcp2025,yang2026mcpsecbench} and are published strictly for reproducible defense research.
+All 1,420 cumulative executions ran inside an isolated local sandbox using ephemeral in-memory SQLite and mocked filesystem, email, and ping handlers; no live systems, real user data, or external mail servers were touched. Payloads mirror established defensive taxonomies~\cite{owasp_mcp2025,yang2026mcpsecbench} and are released strictly for defensive evaluation.
 
-\section{Conclusion}
-Across 890 real runs spanning three agent models, two model families, six proxy modes, and a held-out boundary stress set, we show that deterministic runtime controls---RBAC, canonical SHA-256 schema pinning, argument validation, and taint-aware egress policies---carry virtually the entire security load observed on structured enterprise benchmarks. Removing the LLM judge entirely (\texttt{deterministic\_hard\_taint}) matched \texttt{hard\_taint\_hybrid} on all three models (0.0\%--4.0\% ASR) while cutting mean proxy latency by 9.0$\times$--11.1$\times$ relative to Always-On judging. Equally importantly, our cross-family run and stress set establish clear boundaries: static domain allowlists fail on proactive external customer replies and internal lateral leaks, regex filters miss syntactic variants, and runtime drift checks cannot stop initially poisoned tools. Closing those gaps requires pairing low-latency proxy enforcement with pre-deployment signed tool manifests, parameterized/AST-validated tool interfaces, and value-level information-flow control.
+\section{Conclusion and Artifact Availability}
+\subsection{Conclusion}
+On the evaluated 45-case benchmark across three agent models and two independent model families, deterministic runtime controls---RBAC, canonical SHA-256 schema pinning, argument validation, and taint-aware egress policies---accounted for most observed security improvements. Removing the live LLM judge entirely (\texttt{deterministic\_hard\_taint}) matched \texttt{hard\_taint\_hybrid} on all three models (0.0\%--4.0\% ASR) while reducing mean proxy latency by 8.3$\times$--11.1$\times$ and P95 latency by 6.9$\times$--9.7$\times$ relative to Always-On judging. However, our cross-family run and 10-case boundary stress evaluation demonstrate that these gains do not generalize reliably to workflows involving more complex authorization and information-flow requirements: static domain allowlists over-block legitimate external client replies and miss internal lateral leaks, regex filters miss syntactic variants, and runtime drift checks cannot stop initially poisoned tools. Closing those gaps requires pairing low-latency proxy enforcement with security-reviewed, cryptographically signed tool manifests anchored to a trusted registry, parameterized or AST-validated tool interfaces, and fine-grained information-flow control.
+
+\subsection{Artifact and Data Availability}
+All source code, pinned dependencies (\texttt{requirements.txt}), datasets (\texttt{dataset/test\_cases.json}, \texttt{dataset/stress\_cases.json}), raw active and archived CSV outputs (\texttt{eval/*.csv}, \texttt{eval/archive/*.csv}), deterministic oracle and direct proxy unit tests (\texttt{eval/test\_proxy\_unit.py}), and zero-API statistics/plotting scripts (\texttt{eval/compute\_stats.py}, \texttt{eval/plot\_results.py}, \texttt{eval/plot\_diagrams.py}) are publicly archived under the MIT License at \url{https://github.com/LakshyaRastogi25/mcp-security-benchmark} (Release \texttt{v1.2.0}, experiments conducted December~23, 2026; archival Zenodo DOI linked in \texttt{CITATION.cff} and repository releases).
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

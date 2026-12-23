@@ -7,17 +7,9 @@ import matplotlib.pyplot as plt
 OUT_DIR = Path("paper")
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-
-def load_model_df(main_csv: str, ablation_csv: str | None = None) -> pd.DataFrame:
-    df = pd.read_csv(main_csv)
-    if ablation_csv and Path(ablation_csv).exists():
-        df = pd.concat([df, pd.read_csv(ablation_csv)], ignore_index=True)
-    return df
-
-
-df_120 = load_model_df("eval/results_120b.csv", "eval/results_120b_det_hard_taint.csv")
-df_20 = load_model_df("eval/results_20b.csv", "eval/results_20b_det_hard_taint.csv")
-df_qwen = load_model_df("eval/results_qwen38_27b.csv")
+df_120 = pd.read_csv("eval/results_120b.csv")
+df_20 = pd.read_csv("eval/results_20b.csv")
+df_qwen = pd.read_csv("eval/results_qwen38_27b.csv")
 
 MODES = [
     "baseline",
@@ -154,7 +146,8 @@ for i in range(len(MODES)):
 ax.set_ylabel("Proxy Inspection Latency (ms)", fontweight="bold")
 ax.set_xticks(x)
 ax.set_xticklabels(LABELS, fontsize=8.3)
-ax.set_ylim(0, 425)
+y_top = max(425, float(max(p95_120.max(), p95_20.max(), p95_q.max())) + 60)
+ax.set_ylim(0, y_top)
 ax.grid(axis="y", linestyle="--", alpha=0.3)
 ax.set_axisbelow(True)
 ax.legend(frameon=False, fontsize=8.0, ncol=2, loc="upper left")
@@ -216,4 +209,4 @@ fig.suptitle("Per-Category Attack Success Rate Across 6 Defense Modes and 3 Mode
 plt.savefig(OUT_DIR / "fig3_category_heatmap.png", bbox_inches="tight")
 plt.close()
 
-print("Generated 6-mode, 3-model paper/fig1_asr_comparison.png, fig2_latency_overhead.png, and fig3_category_heatmap.png")
+print("Generated v1.2 paper/fig1_asr_comparison.png, fig2_latency_overhead.png, and fig3_category_heatmap.png")

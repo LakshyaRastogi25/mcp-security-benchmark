@@ -9,7 +9,7 @@ authors:
 repository-code: "https://github.com/LakshyaRastogi25/mcp-security-benchmark"
 url: "https://github.com/LakshyaRastogi25/mcp-security-benchmark"
 license: MIT
-version: "1.1.0"
+version: "1.2.0"
 date-released: "2026-12-23"
 keywords:
   - model-context-protocol
