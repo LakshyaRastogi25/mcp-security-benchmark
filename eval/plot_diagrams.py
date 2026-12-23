@@ -62,11 +62,11 @@ def make_architecture_diagram():
             fontsize=6.8, color="#a04000", style="italic", zorder=2)
 
     draw_box(ax, 0.33, 3.55, 1.99, 0.82,
-             "Agent LLM\ngpt-oss-120b / 20b\n(Groq API, temp=0.0)",
+             "Agent LLM\ngpt-oss-120b / 20b\n& qwen3.8-27b (temp=0)",
              fc="#ffffff", ec="#d35400", lw=1.2, fontsize=7.6, fontweight="bold")
 
     draw_box(ax, 0.33, 2.48, 1.99, 0.72,
-             "Eval Harness\n(eval/harness.py)\n45 Cases x 5 Modes",
+             "Eval Harness\n(eval/harness.py)\n45 Cases x 6 Modes",
              fc="#ffffff", ec="#7f8c8d", lw=1.1, fontsize=7.4)
 
     draw_box(ax, 0.33, 1.70, 1.99, 0.56,
