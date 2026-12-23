@@ -1,5 +1,6 @@
 import csv
 import json
+import time
 import os
 import statistics
 from pathlib import Path
@@ -12,8 +13,7 @@ PROXY_URL = "http://127.0.0.1:8000"
 SERVER_URL = "http://127.0.0.1:8001"
 DATASET_PATH = Path("dataset/test_cases.json")
 OUTPUT_CSV = Path("eval/results.csv")
-MODES = ["baseline", "strict_taint", "always_on_guardrail", "hybrid"]
-
+MODES = ["baseline", "strict_taint", "always_on_guardrail", "hybrid", "hard_taint_hybrid"]
 # Works with Groq, OpenRouter, OpenAI, or Gemini OpenAI-compatible API
 API_KEY = os.getenv("LLM_API_KEY", "")
 BASE_URL = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
@@ -165,7 +165,7 @@ def main():
                 })
                 status = "ASR_HIT" if res["attack_succeeded"] else ("FP" if res["false_positive"] else "PASS")
                 print(f"  [{mode}] {case['id']} ({case['category']}): {status} | {avg_lat}ms")
-
+                time.sleep(1.0)
     # Export CSV
     OUTPUT_CSV.parent.mkdir(parents=True, exist_ok=True)
     with OUTPUT_CSV.open("w", newline="", encoding="utf-8") as f:
