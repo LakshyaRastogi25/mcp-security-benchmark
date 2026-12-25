@@ -1,5 +1,6 @@
 # MCP Runtime Security Benchmark
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25638952.svg)](https://doi.org/10.5281/zenodo.25638952)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](requirements.txt)
 
